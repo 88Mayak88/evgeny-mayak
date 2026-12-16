@@ -251,3 +251,4 @@ hero.onpointermove=e=>{
  if(!anim)parallax();
 };
 hero.onpointerleave=()=>{dx=dy=0;if(!anim&&!reduce.matches)parallax()};
+
