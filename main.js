@@ -2,7 +2,7 @@
 const $=(q,p=document)=>p.querySelector(q), all=(q,p=document)=>[...p.querySelectorAll(q)];
 const root=document.documentElement,reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const num=n=>String(n).padStart(2,'0'),clamp=n=>Math.max(0,Math.min(1,n));
-const hero=$('.hero'), nav=$('nav'),burger=$('.burger'), theme=$('.theme');
+const hero=$('.hero'), nav=$('nav'),burger=$('.burger');
 function menu(open){
   nav.classList.toggle('open',open);burger.setAttribute('aria-expanded',String(open));
   burger.setAttribute('aria-label',open?'Закрыть меню':'Открыть меню');
@@ -10,23 +10,6 @@ function menu(open){
 burger.onclick=()=>menu(!nav.classList.contains('open'));
 document.addEventListener('click',e=>{if(!burger.contains(e.target))menu(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('open')){menu(false);burger.focus()}});
-function setMode(night){
- root.classList.toggle('night',night);
- theme.setAttribute('aria-pressed',String(night));
- $('.mode').textContent=night?'Дневной режим':'Вечерний режим';
- $('meta[name=theme-color]').content=night?'#1a1918':'#f6f4ee';
- try{localStorage.setItem('mayak-night',String(night))}catch{}
-}
-try{if(localStorage.getItem('mayak-night')==='true')setMode(true)}catch{}
-theme.onclick=e=>{
- const night=!root.classList.contains('night');
- if(reduce.matches||!document.startViewTransition){setMode(night);return}
- const {x,y,width,height}=theme.getBoundingClientRect();
- const cx=e.clientX||x+width/2, cy=e.clientY||y+height/2;
- const r=Math.hypot(Math.max(cx,innerWidth-cx),Math.max(cy,innerHeight-cy));
- const t=document.startViewTransition(()=>{setMode(night);wash(night)});
- t.ready.then(()=>root.animate({clipPath:[0,r].map(s=>'circle('+s+'px at '+cx+'px '+cy+'px)')},{duration:850,easing:'cubic-bezier(.65,0,.2,1)',pseudoElement:'::view-transition-new(root)'})).catch(()=>{});
-};
 function animateIn(el,direction=1){
  if(!reduce.matches) el.animate([{opacity:.15,transform:'translateX('+24*direction+'px)'},{opacity:1,transform:'none'}],{duration:450,easing:'cubic-bezier(.2,.8,.2,1)'});
 }
@@ -34,12 +17,12 @@ const frames=[
  [33,'Молодожёны под конфетти'],[38,'Объятия на танцполе',true],[28,'Евгений знакомится с гостями'],[34,'Семейный портрет',true],[36,'Музыкальный номер гостьи'],[39,'Друзья на танцполе',true],[29,'Выход молодожёнов'],[41,'Свадебный торт',true],[30,'Жених и невеста у гирлянды огней'],[42,'Молодожёны с памятной табличкой',true]
 ].map(([id,alt,wide])=>({src:'assets/f'+id+'.webp',alt,wide}));
 const reviews=[
- ['Хотя на наших гостей тяжело произвести впечатление. Но у вас получилось и все остались в восторге!','r04-2025-11-22'],
- ['И конкурсы, и песни, и было время на танцы. Все прошло весело и по-семейному тепло.','r08-2025-04-01'],
  ['Все гости были в восторге, а мы счастливы)','r05-2025-12-01'],
- ['Праздник прошел легко и непринужденно.','r03-2025-12-09']
+ ['И конкурсы, и песни, и было время на танцы. Все прошло весело и по-семейному тепло.','r08-2025-04-01'],
+ ['Праздник прошел легко и непринужденно.','r03-2025-12-09'],
+ ['Хотя на наших гостей тяжело произвести впечатление. Но у вас получилось и все остались в восторге!','r04-2025-11-22'],
 ].map(([quote,id])=>({src:'assets/'+id+'.webp',alt:quote}));
-const rail=$('.rail'), viewer=$('#viewer'), book=$('#book'), quote=$('blockquote');
+const rail=$('.rail'), viewer=$('#viewer'), book=$('#book'), messages=$('.messages');
 let collection=frames, active=0,review=0;
 function step(n){
  active=(active+n+collection.length)%collection.length;
@@ -111,21 +94,131 @@ arrows($('#album'),n=>{
  rail.scrollTo({left:positions[frame],behavior:reduce.matches?'instant':'smooth'});
 });
 new ResizeObserver(measure).observe(rail);
+const cards=[-1,0,1].map(offset=>{
+ const card=document.createElement('button'),crop=document.createElement('span'),img=new Image();
+ card.className='message';crop.append(img);card.append(crop);messages.append(card);
+ card.onclick=()=>openMedia(reviews,(review+offset+reviews.length)%reviews.length);
+ return {offset,card,img};
+});
 function turn(n){
  review=(review+n+reviews.length)%reviews.length;
- quote.textContent='«'+reviews[review].alt+'»';$('#reviewNum').textContent=num(review+1);animateIn(quote,n)
+ for(const {offset,card,img} of cards){
+  const i=(review+offset+reviews.length)%reviews.length,item=reviews[i];
+  card.dataset.frame=item.src.slice(7,10);
+  img.src=item.src;img.alt=item.alt;
+  card.setAttribute('aria-label','Открыть отзыв '+(i+1)+' целиком. '+item.alt);
+ }
+ $('#reviewNum').textContent=num(review+1);
+ if(n)animateIn(messages,n);
 }
-arrows($('#reviews'),turn);swipe(quote,turn);
-$('.source').onclick=()=>openMedia(reviews,review);
+turn(0);arrows($('#reviews'),turn);swipe(messages,turn);
 const tabs=all('.rate-tabs button'),chosen=$('.chosen');
 let planText='';
 $('#event').addEventListener('change',()=>{chosen.hidden=true;planText=''});
-function pickTab(index){
- tabs.forEach((tab,i)=>{
-  tab.setAttribute('aria-selected',i===index?'true':'false');
-  tab.tabIndex=i===index?0:-1;
-  document.getElementById(tab.getAttribute('aria-controls')).hidden=i!==index;
+const rateBody=$('.rate-body'),panels=all('.tickets',rateBody);
+const narrowRates=matchMedia('(max-width:760px)');
+const finePointer=matchMedia('(hover:hover) and (pointer:fine)');
+let resizeRates;
+
+// Части рисунков остаются в SVG, поэтому они резкие при любом масштабе.
+function playSketch(card,delay=0){
+ if(reduce.matches)return;
+ const svg=$('.sketch',card);
+ if(svg.getAnimations({subtree:true}).length)return;
+ function motion(node,frames,duration,offset=0){
+  node.animate(frames,{duration,delay:delay+offset,fill:'backwards',easing:'ease-in-out'});
+ }
+ const glasses=all('.glass',svg);
+ glasses.forEach((glass,i)=>{
+  const sign=i?1:-1;
+  motion(glass,[18,-1,6,0].map((a,k)=>({transform:'rotate('+a*sign+'deg)',offset:[0,.42,.64,1][k]})),770);
  });
+ const clink=$('.clink',svg);
+ if(clink)motion(clink,[{opacity:0,transform:'scale(.2)'},{opacity:1,transform:'scale(1.35)'},{opacity:1,transform:'scale(1)'}],390,305);
+ const cake=$('.cake-line',svg);
+ if(cake){
+  if(delay){
+   motion(cake,[{strokeDashoffset:'1'},{strokeDashoffset:'0'}],590);
+   motion($('.icing',svg),[{opacity:0},{opacity:1}],230,350);
+  }
+  motion($('.cherries',svg),[{transform:'translateY(-23px)',opacity:0},{transform:'translateY(2px)',opacity:1,offset:.65},{transform:'none',opacity:1}],410,350);
+ }
+ const globe=$('.globe',svg);
+ if(globe)motion(globe,[{transform:'rotate(-50deg)'},{transform:'rotate(7deg)',offset:.7},{transform:'rotate(0deg)'}],920);
+ all('use[href="#glint"]',svg).forEach((star,i)=>{
+  motion(star,[{transform:'scale(0) rotate(-50deg)'},{transform:'scale(1.32) rotate(10deg)',offset:.55},{transform:'scale(1) rotate(0deg)'}],460,290+i*74);
+ });
+}
+const dealObserver=new IntersectionObserver(entries=>{
+ for(const entry of entries){
+  const card=entry.target;
+  const threshold=narrowRates.matches ? .08 : .18;
+  if(entry.isIntersecting&&entry.intersectionRatio>=threshold&&!card.parentElement.hidden)deal(card);
+ }
+},{threshold:[.08,.18]});
+function deal(card){
+ dealObserver.unobserve(card);
+ card.classList.remove('waiting');
+ card.classList.add('dealt');
+ const swap=card.parentElement.classList.contains('changing');
+ playSketch(card,swap?130:narrowRates.matches?150:325);
+}
+function prepareTickets(panel,direction=0){
+ panel.classList.toggle('changing',direction!==0);
+ panel.style.setProperty('--direction',direction);
+ for(const card of panel.children){
+  card.classList.remove('dealt');
+  if(reduce.matches){deal(card);continue}
+  card.classList.add('waiting');
+  dealObserver.observe(card);
+ }
+}
+for(const card of all('.ticket',rateBody)){
+ // Разворачиваем рисунок один раз, чтобы двигать его детали независимо.
+ const svg=$('.sketch',card);
+ const symbol=$(svg.firstElementChild.getAttribute('href'));
+ svg.replaceChildren(...Array.from(symbol.children,part=>part.cloneNode(true)));
+ card.addEventListener('focusin',()=>{
+  if(card.classList.contains('waiting'))deal(card);
+  else if($('.stub',card).matches(':focus-visible'))playSketch(card);
+ });
+ card.addEventListener('pointerenter',e=>{
+  if(e.pointerType==='mouse'&&card.classList.contains('dealt'))playSketch(card);
+ });
+ card.addEventListener('pointermove',e=>{
+  if(reduce.matches||e.pointerType!=='mouse'||!finePointer.matches)return;
+  const r=card.getBoundingClientRect();
+  const u=clamp((e.clientX-r.left)/r.width),v=clamp((e.clientY-r.top)/r.height);
+  card.style.setProperty('--mx',u*100+'%');
+  card.style.setProperty('--my',v*100+'%');
+  card.style.setProperty('--rx',(0.5-v)*3+'deg');
+  card.style.setProperty('--ry',(u-.5)*(card.classList.contains('custom')?1.6:4)+'deg');
+ });
+}
+prepareTickets(panels[0]);
+reduce.addEventListener('change',()=>{
+ if(!reduce.matches)return;
+ for(const card of all('.ticket.waiting',rateBody))deal(card);
+ for(const a of rateBody.getAnimations({subtree:true}))a.cancel();
+});
+function pickTab(index){
+ const from=panels.findIndex(panel=>!panel.hidden);
+ if(from===index)return;
+ const height=rateBody.offsetHeight;
+ resizeRates?.cancel();
+ for(const card of panels[from].children)dealObserver.unobserve(card);
+ for(const a of panels[from].getAnimations({subtree:true}))a.cancel();
+ tabs.forEach((tab,i)=>{
+  tab.setAttribute('aria-selected',String(i===index));
+  tab.tabIndex=i===index?0:-1;
+  panels[i].hidden=i!==index;
+ });
+ const nextHeight=rateBody.offsetHeight;
+ prepareTickets(panels[index],Math.sign(index-from));
+ if(!reduce.matches&&height!==nextHeight){
+  resizeRates=rateBody.animate({height:[height+'px',nextHeight+'px'],overflow:['clip','clip']},
+   {duration:350,easing:'cubic-bezier(.2,.8,.25,1)'});
+ }
 }
 tabs.forEach((tab,i)=>{
  tab.onclick=()=>pickTab(i);
@@ -162,12 +255,9 @@ const prints=all('.print').reverse().map((original,i)=>{
 const lerp=(a,b,t)=>a+(b-a)*t;
 function smooth(x){const t=clamp(x);return t*t*(3-2*t)}
 function mix(a,b,t){return a.map((c,i)=>lerp(c,b[i],t))}
-const palettes=[
- [[246,244,238],[238,229,215],[249,246,239],[237,230,218],[246,244,238],[242,59,39]],
- [[26,25,24],[47,36,33],[25,24,23],[46,39,34],[26,25,24],[97,31,23]]
-];
-function wash(night){
- const colors=palettes[night?1:0],h=innerHeight;
+const colors=[[26,25,24],[47,36,33],[25,24,23],[46,39,34],[26,25,24],[97,31,23]];
+function wash(){
+ const h=innerHeight;
  let c=colors[0];
  [album,about,responses,$('#rates'),footer].forEach((el,i)=>{
    const top=el.getBoundingClientRect().top;
@@ -179,7 +269,7 @@ function wash(night){
 function flow(y,h){
  if(reduce.matches){
  album.style.removeProperty('--ready');$('.hero-bottom').style.pointerEvents='';document.body.style.removeProperty('--wash');hero.style.removeProperty('--fade');flight.hidden=true;stack.style.opacity='';rail.classList.remove('flying');return}
- wash(root.classList.contains('night'));
+ wash();
  hero.style.setProperty('--fade',clamp(y/(h*.22)));
  $('.hero-bottom').style.pointerEvents=y>h*.18?'none':'';hero.style.setProperty('--unveil',smooth(y/(h*.32)));
  const to=Math.min(h*.95,rail.getBoundingClientRect().top+y-innerHeight*.32);
