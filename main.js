@@ -94,24 +94,100 @@ arrows($('#album'),n=>{
  rail.scrollTo({left:positions[frame],behavior:reduce.matches?'instant':'smooth'});
 });
 new ResizeObserver(measure).observe(rail);
-const cards=[-1,0,1].map(offset=>{
- const card=document.createElement('button'),crop=document.createElement('span'),img=new Image();
- card.className='message';crop.append(img);card.append(crop);messages.append(card);
- card.onclick=()=>openMedia(reviews,(review+offset+reviews.length)%reviews.length);
- return {offset,card,img};
+const pocket=matchMedia('(max-width:900px)');
+const marks=all('.review-track i');
+const cards=reviews.map((item,i)=>{
+ const card=$('#note-template').content.firstElementChild.cloneNode(true);
+ const img=$('img',card);
+ card.dataset.frame=item.src.slice(7,10);
+ img.src=item.src;img.alt=item.alt;card.classList.add('unfold');
+ card.onclick=e=>{
+  if(e.detail&&performance.now()<ignoreTapUntil)return;
+  if(!pocket.matches||review===i)openMedia(reviews,i);
+ };
+ messages.append(card);
+ return card;
 });
-function turn(n){
- review=(review+n+reviews.length)%reviews.length;
- for(const {offset,card,img} of cards){
-  const i=(review+offset+reviews.length)%reviews.length,item=reviews[i];
-  card.dataset.frame=item.src.slice(7,10);
-  img.src=item.src;img.alt=item.alt;
-  card.setAttribute('aria-label','Открыть отзыв '+(i+1)+' целиком. '+item.alt);
- }
+function renderNotes(){
+ cards.forEach((card,i)=>{
+  const distance=(i-review+cards.length)%cards.length;
+  const slot=['front','next','rest','prev'][distance];
+  card.dataset.slot=slot;
+  card.inert=slot==='rest'||(pocket.matches&&distance!==0);
+  const lowerNote=pocket.matches&&card.dataset.frame==='r03';
+  const excerpt=lowerNote?'Спасибо вам за праздник!':reviews[i].alt;
+  card.setAttribute('aria-label','Открыть отзыв '+(i+1)+' целиком. '+excerpt);
+  marks[i].classList.toggle('current',i===review);
+ });
  $('#reviewNum').textContent=num(review+1);
- if(n)animateIn(messages,n);
 }
-turn(0);arrows($('#reviews'),turn);swipe(messages,turn);
+let hold=null,ignoreTapUntil=0,departure;
+function turn(n,drag=0){
+ const old=cards[review],moveFocus=document.activeElement===old;
+ departure?.cancel();
+ for(const card of cards)card.classList.remove('unfold');
+ review=(review+n+cards.length)%cards.length;
+ renderNotes();
+ if(!pocket.matches){animateIn(messages,n);return}
+ if(moveFocus)cards[review].focus({preventScroll:true});
+ if(reduce.matches)return;
+ const edge=-n;
+ const end=Math.max(old.offsetWidth*1.35,(innerWidth+old.offsetWidth)*.55);
+ const away='translate3d('+edge*end+'px,30px,0) rotate('+edge*16+'deg)';
+ departure=old.animate([
+  {transform:poseNote(drag),zIndex:4,opacity:1,easing:'cubic-bezier(.28,.03,.5,1)'},
+  {transform:away,zIndex:4,opacity:.95,offset:.58},
+  {transform:'scale(.86)',zIndex:0,opacity:0,offset:.59,easing:'ease-out'},
+  {transform:getComputedStyle(old).getPropertyValue('--pose'),zIndex:1,opacity:1}
+ ],{duration:drag?370:490});
+}
+function poseNote(dx){
+ return 'translate3d('+dx+'px,'+Math.abs(dx)*.055+'px,0) rotate('+(dx*.047-1.25)+'deg)';
+}
+function releaseNote(e,cancel=false){
+ if(!hold||hold.id!==e.pointerId)return;
+ const {card,dx,started}=hold;
+ hold=null;
+ if(!dx)return;
+ ignoreTapUntil=performance.now()+280;
+ messages.classList.remove('dragging');
+ card.style.removeProperty('transform');
+ const speed=Math.abs(dx)/Math.max(1,performance.now()-started);
+ if(!cancel&&(Math.abs(dx)>card.offsetWidth*.19||(Math.abs(dx)>24&&speed>.4)))turn(dx<0?1:-1,dx);
+}
+messages.addEventListener('pointerdown',e=>{
+ if(!pocket.matches||e.button!==0)return;
+ if(hold){releaseNote({pointerId:hold.id},true);return}
+ if(!e.isPrimary)return;
+ const card=cards[review];
+ hold={card,id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,started:performance.now()};
+ e.target.setPointerCapture(e.pointerId);
+});
+messages.addEventListener('pointermove',e=>{
+ if(!hold||hold.id!==e.pointerId)return;
+ const dx=e.clientX-hold.x,dy=e.clientY-hold.y;
+ if(!hold.dx){
+  if(Math.abs(dx)+Math.abs(dy)<9)return;
+  if(Math.abs(dy)>Math.abs(dx)){hold=null;return}
+  messages.classList.add('dragging');
+ }
+ hold.dx=dx;
+ if(!reduce.matches)hold.card.style.transform=poseNote(dx);
+});
+messages.addEventListener('pointerup',e=>releaseNote(e));
+for(const type of ['pointercancel','lostpointercapture'])messages.addEventListener(type,e=>releaseNote(e,true));
+pocket.addEventListener('change',()=>{
+ if(hold)releaseNote({pointerId:hold.id},true);
+ departure?.cancel();renderNotes();
+});
+viewer.addEventListener('close',()=>{
+ if(collection===reviews&&pocket.matches&&active!==review){
+  review=active;renderNotes();cards[review].focus({preventScroll:true});
+ }
+});
+renderNotes();
+arrows($('#reviews'),n=>turn(n));
+swipe(messages,n=>{if(!pocket.matches)turn(n)});
 const tabs=all('.rate-tabs button'),chosen=$('.chosen');
 let planText='';
 $('#event').addEventListener('change',()=>{chosen.hidden=true;planText=''});

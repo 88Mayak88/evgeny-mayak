@@ -158,27 +158,21 @@ h2 em{font-size:1.2em}
 .reviews h2{font-size:6.4vw;margin-top:-1.5vw}
 .messages{display:flex;align-items:center;justify-content:center;gap:3vw;min-height:32vw;touch-action:pan-y pinch-zoom}
 .message{position:relative;width:26vw;padding:.68vw;background:white;box-shadow:0 2px 4px #2115000d,0 14px 34px -12px #21150038;cursor:zoom-in;transition:transform .45s var(--ease)}
-.message:first-child{transform:rotate(-3deg)}
-.message:last-child{transform:rotate(3deg)}
+.paper-caption,.review-track,.message[data-slot=rest]{display:none}
+.message[data-slot=prev]{order:-1;transform:rotate(-3deg)}
+.message[data-slot=next]{order:1;transform:rotate(3deg)}
 .message:before{content:"";position:absolute;top:-.8vw;width:29%;height:1.9vw;background:#e2d7b9bb;transform:rotate(-4deg);z-index:1}
-.message:nth-child(2):before{transform:rotate(5deg);background:#ff624bdd}
-.message span{display:block;width:100%;overflow:hidden}
+.message[data-slot=front]:before{transform:rotate(5deg);background:#ff624bdd}
+.paper-photo{display:block;width:100%;overflow:hidden}
 .message img{height:auto}
-.message[data-frame=r04] span{aspect-ratio:540/423}
+.message[data-frame=r04] .paper-photo{aspect-ratio:540/423}
 .message[data-frame=r04] img{transform:translateY(-22%)}
-.message[data-frame=r03] span{aspect-ratio:210/350}
-.message[data-frame=r03]{width:19vw}
-.message[data-frame=r03] img{width:257.14%;max-width:none;transform:translate(-57.2%,-1%)}
-@media(hover:hover){.messages .message:hover{transform:translateY(-6px) scale(1.04)}}
-@media(max-width:900px){
- .reviews h2{font-size:10vw}
- .messages{min-height:min(95vw,495px)}
- .message:first-child,.message:last-child{display:none}
- .message{width:min(83vw,420px);padding:8px}
- .message:before{height:22px;top:-10px}
- .message[data-frame=r03]{width:min(72vw,350px)}
+@media(min-width:901px){
+ .message[data-frame=r03] .paper-photo{aspect-ratio:210/350}
+ .message[data-frame=r03]{width:19vw}
+ .message[data-frame=r03] img{width:257.14%;max-width:none;transform:translate(-57.2%,-1%)}
 }
-
+@media(min-width:901px) and (hover:hover){.messages .message:hover{transform:translateY(-6px) scale(1.04)}}
 .contact{background:#f23b27;color:#181714;overflow:hidden;padding-block:6.5vw 0;isolation:isolate}
 .contact .spark{color:inherit}
 .contact h2{font-size:7.5vw;line-height:1.04;margin:6.1vw 0 5.5vw}
@@ -510,4 +504,65 @@ body{background:var(--wash,var(--paper))}
 @media(max-width:760px){
  .contact .velvet{mask-image:linear-gradient(transparent,#000 18%,#000 78%,transparent 95%)}
  .contact:after{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;background:linear-gradient(transparent 76%,#140607 94%)}
+}
+
+/* Стопка снимков. Геометрия не зависит от пропорций переписки. */
+@media(max-width:900px){
+ .reviews{--print-width:min(80vw,410px);gap:24px;padding-block:clamp(42px,8svh,68px);isolation:isolate}
+ .reviews h2{font-size:min(10.7vw,58px);margin:0 0 16px}
+ .messages{
+  display:grid;place-items:center;grid-template:100% / 100%;width:var(--print-width);
+  height:calc(var(--print-width)*1.22);min-height:0;position:relative;isolation:isolate;
+  margin:clamp(4px,2vw,12px) 0 18px;user-select:none;-webkit-user-select:none;
+ }
+ .messages .message{
+  grid-area:1/1;display:grid;grid-template: minmax(0,1fr) calc(var(--print-width)*.15) / 100%;
+  align-items:center;width:100%;height:100%;min-height:0;min-width:0;
+  padding:calc(var(--print-width)*.033) calc(var(--print-width)*.033) 0;
+  background:#fffaf0;border-radius:3px;box-shadow:0 1px 2px #120a0950,0 10px 26px #10080445;
+  transition:transform .46s var(--ease),opacity .32s,background .32s;
+  transform:var(--pose);transform-origin:50% 64%;touch-action:pan-y pinch-zoom;
+  -webkit-touch-callout:none;pointer-events:none;
+ }
+ .message[data-slot=prev]{--pose:translate(-3.3%,1%) rotate(-6.3deg) scale(.96);background:#dfc9aa;z-index:1}
+ .message[data-slot=next]{--pose:translate(3.3%,0) rotate(6.3deg) scale(.96);background:#f2dfc8;z-index:2}
+ .message[data-slot=rest]{--pose:scale(.89);opacity:0;visibility:hidden}
+ .messages .message[data-slot=front]{--pose:rotate(-1.25deg);pointer-events:auto;z-index:3}
+ .message:before{
+  top:-2%;left:34%;height:6%;width:32%;background:#ff5b44ed;
+  clip-path:polygon(1% 0,100% 0,98% 13%,100% 23%,98% 38%,100% 52%,98% 70%,100% 83%,98% 100%,0 100%,2% 85%,0 74%,2% 62%,0 44%,2% 27%,0 15%);
+  transition:opacity .2s;opacity:0
+ }
+ .message[data-slot=front]:before{background:#ff5b44e8;opacity:1;transform:rotate(-5deg)}
+ .paper-photo{position:relative;pointer-events:none;max-height:100%;box-shadow:0 0 0 1px #37240d12}
+ .message:not([data-slot=front]) .paper-photo{opacity:.58}
+ .paper-photo{transition:opacity .3s}
+ .message[data-frame=r05] .paper-photo{aspect-ratio:540/566}
+ .message[data-frame=r05] img{transform:translateY(-4.8%)}
+ /* В длинной истории показываем нижнее сообщение целиком. */
+ .message[data-frame=r03] .paper-photo{aspect-ratio:230/192}
+ .message[data-frame=r03] img{width:234.78%;max-width:none;transform:translate(-2.35%,-75%)}
+ .paper-caption,.paper-caption span{display:flex;align-items:center}
+ .paper-caption{justify-content:space-between;width:100%;color:#332a24;padding:0 2%;pointer-events:none}
+ .paper-caption span{gap:.55em;font-size:clamp(12px,3.35vw,15px);font-weight:500}
+ .paper-caption span svg{width:1.25em}
+ .ink-heart{width:15%;color:#ef442d;transform:rotate(-5deg)}
+ .ink-heart path{stroke-dasharray:1}
+ .reviews .controls{width:var(--print-width);justify-content:space-between;gap:5%}
+ .reviews .controls .circle{width:48px;flex:none;touch-action:manipulation}
+ .reviews .circle:active{transform:scale(.91)}
+ .reviews .counter{display:flex;align-items:center;justify-content:center;gap:12px;margin:0;flex:1;font-size:14px}
+ .review-slash{display:none}
+ .review-track{display:flex;gap:4px;width:min(27vw,124px)}
+ .review-track i{flex:1;height:3px;background:#fff3;border-radius:2px;transition:background .28s,flex .45s var(--ease)}
+ .review-track .current{flex:2.1;background:var(--red)}
+ .messages.dragging .message{transition:none}
+ .messages.dragging{cursor:grabbing}
+ .messages.dragging .message[data-slot=front]{will-change:transform}
+ @media(hover:none){.reviews .circle:hover:not(:active){background:transparent;color:inherit}}
+ @media(prefers-reduced-motion:no-preference){
+  .messages.entered .message[data-slot=front] .ink-heart path{animation:ink .65s .22s ease-out backwards}
+  .messages.entered .message.unfold:not([data-slot=front]){animation:spread-notes .8s .12s var(--ease) backwards}
+  @keyframes spread-notes{from{transform:scale(.96) rotate(-1deg)}to{transform:var(--pose)}}
+ }
 }
