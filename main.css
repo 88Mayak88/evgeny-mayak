@@ -422,20 +422,3 @@ body{background:var(--wash,var(--paper))}
  .custom .stub i{width:16%}
  .ticket.custom{--g:6vw}
 }
-
-.pose{overflow:visible;left:50%}
-.parallax{position:relative;width:100%;height:100%}
-.evgeny{clip-path:url(#miz0);width:200%;position:relative;left:-52%;margin:0;top:0;translate:0 -13.4%;filter:none}
-.contact .seat{width:46%;height:auto;max-width:none;clip-path:url(#miz1);right:0}
-.evgeny,.seat{transition:filter .55s}
-@media(max-width:760px),(max-aspect-ratio:1/1){.evgeny{width:185%;left:-44%}}
-@media(max-width:760px){.contact .seat{width:79vw;right:-3vw}.hero-bottom{bottom:6%}.foot{padding-bottom:36px}}
-
-.pose{box-sizing:content-box;padding-inline:10vw}
-.contact .seat{bottom:-7.8vw;width:47%;right:-.4vw}
-@media(max-width:760px){
- .contact .seat{width:min(77vw,390px);bottom:43px;right:0;mask-image:linear-gradient(black 76%,transparent 96%)}
- .contact .foot{margin-top:calc(min(77vw,390px)*1.22 + 17px)}
-}
-@media(min-width:761px) and (max-width:950px){.contact .seat{width:49%;bottom:-8.2vw}}
-@media(min-width:761px) and (max-width:1140px){.pose{left:52%;width:45vw}.role p{font-size:2.42vw}}
