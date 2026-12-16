@@ -561,8 +561,58 @@ body{background:var(--wash,var(--paper))}
  .messages.dragging .message[data-slot=front]{will-change:transform}
  @media(hover:none){.reviews .circle:hover:not(:active){background:transparent;color:inherit}}
  @media(prefers-reduced-motion:no-preference){
-  .messages.entered .message[data-slot=front] .ink-heart path{animation:ink .65s .22s ease-out backwards}
-  .messages.entered .message.unfold:not([data-slot=front]){animation:spread-notes .8s .12s var(--ease) backwards}
-  @keyframes spread-notes{from{transform:scale(.96) rotate(-1deg)}to{transform:var(--pose)}}
+  /* Внутри стопки у каждого снимка своя траектория. */
+  .js .reviews .messages.reveal{transition:none;transform:none;opacity:1}
+  .js .reviews[data-arrival=waiting] .messages.reveal{opacity:0}
+  .reviews h2.entered em{display:inline-block;animation:note-title .78s .1s var(--ease) backwards}
+  .reviews:not([data-arrival]) .message[data-slot=front] .ink-heart path{animation:ink .6s .22s ease-out backwards}
+  .reviews[data-arrival] .ink-heart path{animation:none;stroke-dashoffset:1}
+  .reviews[data-arrival=signing] .message[data-slot=front] .ink-heart path{
+   animation:ink .62s var(--ink-wait) ease-in-out both
+  }
+  .reviews[data-arrival=signing] .controls{animation:show-navigation .55s var(--ink-wait) var(--ease) backwards}
+  .reviews[data-arrival=landing] .controls,.reviews[data-arrival=waiting] .controls{opacity:0}
+  .reviews:is([data-arrival=landing],[data-arrival=signing]) .message[data-slot=prev]{
+   --wing:-1;animation:fan-out 1.06s backwards
+  }
+  .reviews:is([data-arrival=landing],[data-arrival=signing]) .message[data-slot=next]{
+   --wing:1;animation:fan-out 1.06s .085s backwards
+  }
+  .reviews:is([data-arrival=landing],[data-arrival=signing]) .message[data-slot=front]{
+   animation:lay-print .75s .18s backwards
+  }
+  .reviews:is([data-arrival=landing],[data-arrival=signing]) .message[data-slot=front]:before{
+   animation:fix-tape .41s .68s var(--ease) backwards
+  }
+  .reviews:is([data-arrival=landing],[data-arrival=signing]) .message:not([data-slot=front]) :is(.paper-photo,.paper-caption){
+   animation:paper-detail .4s .31s backwards
+  }
+  @keyframes paper-detail{from{opacity:.12}}
+  @keyframes note-title{
+   from{opacity:0;transform:translateY(.44em) rotate(4deg)}
+   to{opacity:1;transform:none}
+  }
+  @keyframes fan-out{
+   0%{opacity:0;transform:translate3d(calc(var(--wing)*32%),25%,0) rotate(calc(var(--wing)*19deg)) scale(.83);animation-timing-function:cubic-bezier(.16,.67,.19,1)}
+   18%{opacity:1}
+   42%{transform:translate3d(0,1%,0) rotate(-1deg) scale(.94);animation-timing-function:cubic-bezier(.22,.68,.23,1)}
+   74%{transform:translate3d(calc(var(--wing)*5%),0,0) rotate(calc(var(--wing)*9deg)) scale(.97);animation-timing-function:ease-out}
+   100%{transform:var(--pose);opacity:1}
+  }
+  @keyframes lay-print{
+   0%{opacity:0;transform:perspective(900px) translate3d(8%,23%,65px) rotateX(18deg) rotateZ(10deg);animation-timing-function:cubic-bezier(.16,.69,.21,1)}
+   26%{opacity:1}
+   68%{transform:perspective(900px) translate3d(0,-1%,0) rotateX(0deg) rotateZ(-2.7deg);animation-timing-function:ease-out}
+   100%{transform:var(--pose);opacity:1}
+  }
+  @keyframes fix-tape{
+   0%{clip-path:inset(0 100% 0 0);transform:translateY(-10px) rotate(-10deg)}
+   80%{clip-path:inset(0);transform:translateY(1px) rotate(-5deg)}
+   100%{clip-path:inset(0);transform:rotate(-5deg)}
+  }
+  @keyframes show-navigation{
+   from{transform:translateY(14px);opacity:0}
+   to{transform:none;opacity:1}
+  }
  }
 }

@@ -100,7 +100,7 @@ const cards=reviews.map((item,i)=>{
  const card=$('#note-template').content.firstElementChild.cloneNode(true);
  const img=$('img',card);
  card.dataset.frame=item.src.slice(7,10);
- img.src=item.src;img.alt=item.alt;card.classList.add('unfold');
+ img.src=item.src;img.alt=item.alt;
  card.onclick=e=>{
   if(e.detail&&performance.now()<ignoreTapUntil)return;
   if(!pocket.matches||review===i)openMedia(reviews,i);
@@ -121,11 +121,47 @@ function renderNotes(){
  });
  $('#reviewNum').textContent=num(review+1);
 }
+// Вход стопки и прорисовка подписи начинаются, когда видна соответствующая часть.
+const notesSection=messages.closest('section');
+const noteControls=$('.controls',notesSection);
+let landingTime=0;
+function finishArrival(){
+ delete notesSection.dataset.arrival;
+ notesSection.style.removeProperty('--ink-wait');
+}
+function prepareArrival(){
+ finishArrival();
+ if(pocket.matches&&!reduce.matches)notesSection.dataset.arrival='waiting';
+}
+const noteObserver=new IntersectionObserver(entries=>{
+ if(!notesSection.dataset.arrival)return;
+ if(notesSection.dataset.arrival==='waiting'){
+  if(!entries.some(e=>e.target===messages&&e.intersectionRatio>=.2))return;
+  notesSection.dataset.arrival='landing';
+  landingTime=performance.now();
+ }
+ if(notesSection.dataset.arrival==='landing'&&messages.getBoundingClientRect().bottom<=innerHeight+14){
+  notesSection.style.setProperty('--ink-wait',Math.max(0,820-(performance.now()-landingTime))+'ms');
+  notesSection.dataset.arrival='signing';
+ }
+},{threshold:[0,.2,.8,.97,1]});
+prepareArrival();
+noteObserver.observe(messages);
+noteObserver.observe(noteControls);
+// Повторяем вход лишь после полного ухода из раздела.
+const notesAway=new IntersectionObserver(([entry])=>{
+ if(!entry.isIntersecting)prepareArrival();
+},{rootMargin:'140px 0px'});
+notesAway.observe(notesSection);
+notesSection.addEventListener('focusin',finishArrival);
+messages.addEventListener('click',finishArrival,true);
+pocket.addEventListener('change',finishArrival);
+reduce.addEventListener('change',finishArrival);
 let hold=null,ignoreTapUntil=0,departure;
 function turn(n,drag=0){
  const old=cards[review],moveFocus=document.activeElement===old;
  departure?.cancel();
- for(const card of cards)card.classList.remove('unfold');
+ finishArrival();
  review=(review+n+cards.length)%cards.length;
  renderNotes();
  if(!pocket.matches){animateIn(messages,n);return}
@@ -169,6 +205,7 @@ messages.addEventListener('pointermove',e=>{
  if(!hold.dx){
   if(Math.abs(dx)+Math.abs(dy)<9)return;
   if(Math.abs(dy)>Math.abs(dx)){hold=null;return}
+  finishArrival();
   messages.classList.add('dragging');
  }
  hold.dx=dx;
